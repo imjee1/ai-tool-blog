@@ -1,114 +1,136 @@
 ---
-import { Image } from 'astro:assets';
-import { getCollection } from 'astro:content';
 import BaseHead from '../../components/BaseHead.astro';
 import Footer from '../../components/Footer.astro';
-import FormattedDate from '../../components/FormattedDate.astro';
 import Header from '../../components/Header.astro';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import { SITE_TITLE } from '../../consts';
+import { getDailies, getPosts } from '../../lib/posts';
 
-const posts = (await getCollection('blog')).sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
 const base = import.meta.env.BASE_URL;
+const posts = await getPosts();
+const dailies = await getDailies();
+const issueOf = new Map(dailies.map((p, i) => [p.id, dailies.length - i]));
+
+// 월별로 묶기
+const months = new Map<string, typeof posts>();
+for (const post of posts) {
+	const d = post.data.pubDate;
+	const key = `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+	if (!months.has(key)) months.set(key, []);
+	months.get(key)!.push(post);
+}
+const weekday = (d: Date) => d.toLocaleDateString('ko-KR', { weekday: 'short' });
 ---
 
 <!doctype html>
 <html lang="ko">
 	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+		<BaseHead title={`지난 브리핑 · ${SITE_TITLE}`} description="지금까지 나온 모든 브리핑을 날짜순으로 모았습니다." />
 		<style>
-			main {
-				width: 960px;
+			.wrap {
+				width: 860px;
+				max-width: 100%;
+				margin: 0 auto;
 			}
-			ul {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 2rem;
-				list-style-type: none;
-				margin: 0;
-				padding: 0;
+			.page-title {
+				font-size: 2rem;
+				margin: 0 0 0.3rem;
 			}
-			ul li {
-				width: calc(50% - 1rem);
+			.page-desc {
+				color: var(--muted);
+				margin: 0 0 2.5rem;
 			}
-			ul li * {
-				text-decoration: none;
-				transition: 0.2s ease;
+			.month {
+				margin-bottom: 2.8rem;
 			}
-			ul li:first-child {
-				width: 100%;
-				margin-bottom: 1rem;
+			.row {
+				display: grid;
+				grid-template-columns: 4.2rem minmax(0, 1fr);
+				gap: 1.2rem;
+				padding: 1.1rem 1rem;
+				margin: 0 -1rem;
+				border-radius: var(--radius-sm);
+			}
+			.row:hover {
+				background: var(--surface);
+			}
+			.day {
 				text-align: center;
+				line-height: 1.1;
 			}
-			ul li:first-child img {
-				width: 100%;
-			}
-			ul li:first-child .title {
-				font-size: 2.369rem;
-			}
-			ul li img {
-				margin-bottom: 0.5rem;
-				border-radius: 12px;
-			}
-			ul li a {
+			.day b {
 				display: block;
+				font-family: var(--mono);
+				font-weight: 500;
+				font-size: 1.6rem;
+				letter-spacing: -0.04em;
+				color: var(--ink);
 			}
-			.title {
-				margin: 0;
-				color: rgb(var(--black));
-				line-height: 1;
+			.day span {
+				font-size: 0.75rem;
+				color: var(--muted);
 			}
-			.date {
-				margin: 0;
-				color: rgb(var(--gray));
+			.meta {
+				font-family: var(--mono);
+				font-size: 0.72rem;
+				font-weight: 700;
+				color: var(--muted);
 			}
-			ul li a:hover h4,
-			ul li a:hover .date {
-				color: rgb(var(--accent));
+			.meta.weekly {
+				color: var(--accent);
 			}
-			ul a:hover img {
-				box-shadow: var(--box-shadow);
+			.t {
+				display: block;
+				font-weight: 700;
+				font-size: 1.12rem;
+				line-height: 1.45;
+				color: var(--ink);
+				margin: 0.15rem 0 0.3rem;
 			}
-			@media (max-width: 720px) {
-				ul {
-					gap: 0.5em;
-				}
-				ul li {
-					width: 100%;
-					text-align: center;
-				}
-				ul li:first-child {
-					margin-bottom: 0;
-				}
-				ul li:first-child .title {
-					font-size: 1.563em;
-				}
+			.row:hover .t {
+				color: var(--accent);
+			}
+			.s {
+				display: block;
+				font-size: 0.9rem;
+				line-height: 1.6;
+				color: var(--muted);
 			}
 		</style>
 	</head>
 	<body>
 		<Header />
 		<main>
-			<section>
-				<ul>
-					{
-						posts.map((post) => (
-							<li>
-								<a href={`${base}blog/${post.id}/`}>
-									{post.data.heroImage && (
-										<Image width={720} height={360} src={post.data.heroImage} alt="" />
-									)}
-									<h4 class="title">{post.data.title}</h4>
-									<p class="date">
-										<FormattedDate date={post.data.pubDate} />
-									</p>
+			<div class="wrap">
+				<h1 class="page-title">지난 브리핑</h1>
+				<p class="page-desc">지금까지 {dailies.length}호의 브리핑이 나왔습니다.</p>
+				{
+					[...months].map(([month, list]) => (
+						<section class="month">
+							<div class="section-head">
+								<h2>{month}</h2>
+								<span class="meta">{list.length}편</span>
+							</div>
+							{list.map((post) => (
+								<a class="row" href={`${base}blog/${post.id}/`}>
+									<span class="day">
+										<b>{post.data.pubDate.getDate()}</b>
+										<span>{weekday(post.data.pubDate)}</span>
+									</span>
+									<span>
+										{post.data.kind === 'weekly' ? (
+											<span class="meta weekly">WEEKLY TOP 5</span>
+										) : (
+											<span class="meta">No.{issueOf.get(post.id)}</span>
+										)}
+										<span class="t">{post.data.title}</span>
+										<span class="s">{post.data.description}</span>
+									</span>
 								</a>
-							</li>
-						))
-					}
-				</ul>
-			</section>
+							))}
+						</section>
+					))
+				}
+			</div>
 		</main>
 		<Footer />
 	</body>

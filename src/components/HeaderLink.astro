@@ -4,9 +4,10 @@ import type { HTMLAttributes } from 'astro/types';
 type Props = HTMLAttributes<'a'>;
 
 const { href, class: className, ...props } = Astro.props;
-const pathname = Astro.url.pathname.replace(import.meta.env.BASE_URL, '');
-const subpath = pathname.match(/[^\/]+/g);
-const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
+const base = import.meta.env.BASE_URL;
+const path = Astro.url.pathname;
+// 홈은 정확히 일치할 때만, 나머지는 하위 경로까지 활성으로 표시
+const isActive = href === base ? path === base : typeof href === 'string' && path.startsWith(href);
 ---
 
 <a href={href} class:list={[className, { active: isActive }]} {...props}>
@@ -15,10 +16,25 @@ const isActive = href === pathname || href === '/' + (subpath?.[0] || '');
 <style>
 	a {
 		display: inline-block;
-		text-decoration: none;
+		padding: 0.4rem 0.8rem;
+		border-radius: 999px;
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	a:hover {
+		color: var(--ink);
+		background: var(--surface);
 	}
 	a.active {
-		font-weight: bolder;
-		text-decoration: underline;
+		color: var(--ink);
+		background: var(--surface-2);
+	}
+	@media (max-width: 720px) {
+		a {
+			padding: 0.35rem 0.6rem;
+			font-size: 0.85rem;
+		}
 	}
 </style>

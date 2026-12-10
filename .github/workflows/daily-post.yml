@@ -27,16 +27,24 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: 파이썬 패키지 설치
+        run: pip install -r scripts/requirements.txt
+
       - name: 오늘의 글 생성
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python scripts/generate_post.py
 
+      - name: 주간 TOP 5 생성 (한국시간 일요일만)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/generate_weekly.py
+
       - name: 변경사항 커밋 & 푸시
         run: |
           git config user.name "ai-tool-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add src/content/blog
+          git add src/content/blog data/posts
           git diff --cached --quiet && echo "새 글 없음, 커밋 생략" || git commit -m "chore: 오늘의 AI 툴 자동 발행"
           git push
 

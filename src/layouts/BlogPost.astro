@@ -1,56 +1,134 @@
 ---
-import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
-import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
+import ShareBar from '../components/ShareBar.astro';
+import { getDailies, issueNumber } from '../lib/posts';
 
-type Props = CollectionEntry<'blog'>['data'];
+type Props = CollectionEntry<'blog'>['data'] & { id: string };
 
-const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
+const { id, title, description, pubDate, kind } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const isWeekly = kind === 'weekly';
+
+const issue = await issueNumber(id);
+const dailies = await getDailies();
+const idx = dailies.findIndex((p) => p.id === id);
+const newer = idx > 0 ? dailies[idx - 1] : undefined;
+const older = idx !== -1 ? dailies[idx + 1] : undefined;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const dot = (d: Date) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+const pageURL = new URL(Astro.url.pathname, Astro.site).toString();
 ---
 
 <html lang="ko">
 	<head>
-		<BaseHead title={title} description={description} />
+		<BaseHead title={title} description={description} image={`${base}og/${id}.png`} publishedAt={pubDate} />
 		<style>
-			main {
-				width: calc(100% - 2em);
+			article {
+				width: var(--text);
 				max-width: 100%;
-				margin: 0;
-			}
-			.hero-image {
-				width: 100%;
-			}
-			.hero-image img {
-				display: block;
 				margin: 0 auto;
-				border-radius: 12px;
-				box-shadow: var(--box-shadow);
 			}
-			.prose {
-				width: 720px;
-				max-width: calc(100% - 2em);
-				margin: auto;
-				padding: 1em;
-				color: rgb(var(--gray-dark));
+			.head {
+				position: relative;
+				padding: 1.5rem 0 2rem;
+				margin-bottom: 2.2rem;
+				border-bottom: 1px solid var(--line);
 			}
-			.title {
-				margin-bottom: 1em;
-				padding: 1em 0;
-				text-align: center;
-				line-height: 1;
+			.head::before {
+				content: '';
+				position: absolute;
+				inset: -4rem -40vw 0;
+				background: var(--glow);
+				-webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
+				mask-image: linear-gradient(to bottom, black 55%, transparent);
+				z-index: -1;
+				pointer-events: none;
 			}
-			.title h1 {
-				margin: 0 0 0.5em 0;
+			.meta {
+				display: flex;
+				align-items: center;
+				gap: 0.6rem;
+				margin-bottom: 1rem;
 			}
-			.date {
-				margin-bottom: 0.5em;
-				color: rgb(var(--gray));
+			.badge {
+				font-size: 0.75rem;
+				font-weight: 700;
+				padding: 0.2rem 0.6rem;
+				border-radius: 999px;
+				background: var(--accent-soft);
+				color: var(--accent);
 			}
-			.last-updated-on {
-				font-style: italic;
+			.badge.weekly {
+				background: var(--brand);
+				color: white;
+			}
+			.head h1 {
+				font-size: clamp(1.9rem, 4.4vw, 2.6rem);
+				line-height: 1.25;
+				letter-spacing: -0.045em;
+				margin: 0 0 0.9rem;
+			}
+			.dek {
+				font-size: 1.08rem;
+				color: var(--muted);
+				margin: 0 0 1.5rem;
+			}
+			.author {
+				display: flex;
+				align-items: center;
+				gap: 0.7rem;
+				font-size: 0.85rem;
+				line-height: 1.4;
+				color: var(--muted);
+			}
+			.author .mark {
+				font-size: 1.05rem;
+			}
+			.author strong {
+				display: block;
+				font-size: 0.88rem;
+			}
+
+			/* 이전/다음 호 */
+			.pager {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 1rem;
+				margin-top: 1.2rem;
+			}
+			.pager a {
+				display: block;
+				padding: 1.1rem 1.3rem;
+				border-radius: var(--radius);
+				background: var(--surface);
+				border: 1px solid transparent;
+			}
+			.pager a:hover {
+				background: var(--card);
+				border-color: var(--line);
+				box-shadow: var(--shadow);
+			}
+			.pager .t {
+				display: block;
+				font-weight: 700;
+				line-height: 1.45;
+				color: var(--ink);
+				margin-top: 0.3rem;
+			}
+			.pager .next {
+				text-align: right;
+			}
+			@media (max-width: 600px) {
+				.pager {
+					grid-template-columns: 1fr;
+				}
+				.pager .next {
+					text-align: left;
+				}
 			}
 		</style>
 	</head>
@@ -59,26 +137,52 @@ const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
 		<Header />
 		<main>
 			<article>
-				<div class="hero-image">
-					{heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
+				<div class="head">
+					<div class="meta">
+						{isWeekly ? <span class="badge weekly">WEEKLY TOP 5</span> : <span class="badge">DAILY</span>}
+						<span class="label mono">
+							{issue && `No.${issue} · `}
+							<time datetime={pubDate.toISOString()}>{dot(pubDate)}</time>
+						</span>
+					</div>
+					<h1>{title}</h1>
+					<p class="dek">{description}</p>
+					<div class="author">
+						<span class="mark">AI</span>
+						<span>
+							<strong>오늘의 AI</strong>
+							Claude가 원문과 커뮤니티 반응을 읽고 정리
+						</span>
+					</div>
 				</div>
 				<div class="prose">
-					<div class="title">
-						<div class="date">
-							<FormattedDate date={pubDate} />
-							{
-								updatedDate && (
-									<div class="last-updated-on">
-										Last updated on <FormattedDate date={updatedDate} />
-									</div>
-								)
-							}
-						</div>
-						<h1>{title}</h1>
-						<hr />
-					</div>
 					<slot />
 				</div>
+
+				<ShareBar url={pageURL} title={title} />
+
+				{
+					!isWeekly && (newer || older) && (
+						<nav class="pager">
+							<div>
+								{older && (
+									<a href={`${base}blog/${older.id}/`}>
+										<span class="label">← 이전 호</span>
+										<span class="t">{older.data.title}</span>
+									</a>
+								)}
+							</div>
+							<div class="next">
+								{newer && (
+									<a href={`${base}blog/${newer.id}/`}>
+										<span class="label">다음 호 →</span>
+										<span class="t">{newer.data.title}</span>
+									</a>
+								)}
+							</div>
+						</nav>
+					)
+				}
 			</article>
 		</main>
 		<Footer />

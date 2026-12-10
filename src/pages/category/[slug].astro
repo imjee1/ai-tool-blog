@@ -1,0 +1,168 @@
+---
+import { getCollection } from 'astro:content';
+import BaseHead from '../../components/BaseHead.astro';
+import Footer from '../../components/Footer.astro';
+import Header from '../../components/Header.astro';
+import { CATEGORIES, SITE_TITLE, dailyPostPath } from '../../consts';
+import { parseIsoDate, shortDate } from '../../lib/posts';
+
+export function getStaticPaths() {
+	return CATEGORIES.map((c) => ({ params: { slug: c.slug }, props: { category: c } }));
+}
+
+const { category } = Astro.props;
+const base = import.meta.env.BASE_URL;
+
+const briefings = (await getCollection('briefings')).sort((a, b) => b.data.date.localeCompare(a.data.date));
+const entries = briefings.flatMap((b) =>
+	b.data.items
+		.map((item, i) => ({ date: b.data.date, item, no: i + 1 }))
+		.filter(({ item }) => item.category === category.name),
+);
+---
+
+<!doctype html>
+<html lang="ko">
+	<head>
+		<BaseHead title={`${category.name} · ${SITE_TITLE}`} description={category.blurb} />
+		<style>
+			.wrap {
+				width: 860px;
+				max-width: 100%;
+				margin: 0 auto;
+			}
+			.head {
+				margin-bottom: 2rem;
+			}
+			.head h1 {
+				font-size: 2rem;
+				margin: 0.2rem 0 0.3rem;
+				color: var(--cat);
+			}
+			.head p {
+				color: var(--muted);
+				margin: 0;
+			}
+			.others {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.45rem;
+				margin: 1.4rem 0 0;
+			}
+			.others .tag {
+				font-size: 0.84rem;
+				padding: 0.35em 0.9em;
+				background: var(--surface);
+				color: var(--muted);
+			}
+			.others .tag.on {
+				background: var(--cat);
+				color: white;
+			}
+			.entry {
+				padding: 1.5rem 1.6rem 1.4rem;
+				margin-bottom: 1rem;
+				border-radius: var(--radius);
+				border: 1px solid var(--line);
+				background: var(--card);
+			}
+			.date {
+				margin: 0;
+			}
+			.entry h2 {
+				font-size: 1.3rem;
+				line-height: 1.45;
+				margin: 0.35rem 0 0.6rem;
+			}
+			.entry h2 a {
+				text-decoration: none;
+			}
+			.entry p {
+				margin: 0 0 0.7rem;
+				line-height: 1.75;
+			}
+			.why {
+				padding: 0.8rem 1rem;
+				border-radius: var(--radius-sm);
+				background: var(--surface);
+			}
+			.why strong {
+				display: block;
+				font-size: 0.8rem;
+				color: var(--accent);
+			}
+			.links a {
+				color: var(--accent);
+				font-weight: 600;
+			}
+			.links {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 1rem;
+				font-size: 0.85rem;
+				margin: 0;
+			}
+			.empty {
+				color: var(--muted);
+				padding: 2rem 0;
+			}
+		</style>
+	</head>
+	<body>
+		<Header />
+		<main>
+			<div class:list={['wrap', `cat-${category.slug}`]}>
+				<div class="head">
+					<p class="label">카테고리</p>
+					<h1>{category.name}</h1>
+					<p>{category.blurb} · 지금까지 {entries.length}건</p>
+					<nav class="others">
+						{
+							CATEGORIES.map((c) => (
+								<a
+									href={`${base}category/${c.slug}/`}
+									class:list={['tag', `cat-${c.slug}`, { on: c.slug === category.slug }]}
+								>
+									{c.name}
+								</a>
+							))
+						}
+					</nav>
+				</div>
+				{entries.length === 0 && <p class="empty">아직 이 카테고리의 소식이 없어요. 매일 아침 채워집니다.</p>}
+				{
+					entries.map(({ date, item, no }) => (
+						<article class="entry">
+							<p class="date label">
+								{shortDate(parseIsoDate(date))}
+								{item.source && ` · ${item.source}`}
+							</p>
+							<h2>
+								<a href={`${dailyPostPath(base, date)}#item-${no}`}>{item.headline}</a>
+							</h2>
+							<p>{item.what}</p>
+							<p class="why">
+								<strong>나에게 달라지는 점</strong>
+								{item.why_it_matters}
+							</p>
+							<p class="links">
+								<a href={`${dailyPostPath(base, date)}#item-${no}`}>그날 브리핑에서 보기</a>
+								{item.url && (
+									<a href={item.url} target="_blank" rel="noopener">
+										원문
+									</a>
+								)}
+								{item.hn_link && (
+									<a href={item.hn_link} target="_blank" rel="noopener">
+										HN 토론
+									</a>
+								)}
+							</p>
+						</article>
+					))
+				}
+			</div>
+		</main>
+		<Footer />
+	</body>
+</html>

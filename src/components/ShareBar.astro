@@ -1,0 +1,93 @@
+---
+// 글 하단 공유 버튼: 링크 복사(모바일은 기본 공유 시트), X, LinkedIn, Facebook
+interface Props {
+	url: string;
+	title: string;
+}
+const { url, title } = Astro.props;
+const u = encodeURIComponent(url);
+const t = encodeURIComponent(title);
+---
+
+<div class="share" data-url={url} data-title={title}>
+	<span class="title">이 브리핑, 동료에게도 공유해 보세요</span>
+	<div class="buttons">
+		<button type="button" class="copy">링크 복사</button>
+		<a href={`https://x.com/intent/post?text=${t}&url=${u}`} target="_blank" rel="noopener">X</a>
+		<a href={`https://www.linkedin.com/sharing/share-offsite/?url=${u}`} target="_blank" rel="noopener">LinkedIn</a>
+		<a href={`https://www.facebook.com/sharer/sharer.php?u=${u}`} target="_blank" rel="noopener">Facebook</a>
+	</div>
+</div>
+
+<script>
+	for (const box of document.querySelectorAll<HTMLElement>('.share')) {
+		const btn = box.querySelector<HTMLButtonElement>('.copy');
+		if (!btn) continue;
+		const url = box.dataset.url ?? location.href;
+		const title = box.dataset.title ?? document.title;
+		// 모바일처럼 기본 공유 시트가 있으면 그걸 쓴다 (카카오톡 등으로 바로 보내기)
+		if (navigator.share && matchMedia('(pointer: coarse)').matches) btn.textContent = '공유하기';
+		btn.addEventListener('click', async () => {
+			if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+				try {
+					await navigator.share({ title, url });
+				} catch {
+					/* 사용자가 취소 */
+				}
+				return;
+			}
+			try {
+				await navigator.clipboard.writeText(url);
+				btn.textContent = '복사했어요 ✓';
+			} catch {
+				prompt('이 주소를 복사하세요', url);
+			}
+			setTimeout(() => (btn.textContent = '링크 복사'), 2000);
+		});
+	}
+</script>
+
+<style>
+	.share {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.8rem;
+		margin-top: 3.5rem;
+		padding: 1.2rem 1.4rem;
+		border-radius: var(--radius);
+		border: 1px solid var(--line);
+		background: var(--card);
+	}
+	.title {
+		font-weight: 700;
+		color: var(--ink);
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.buttons a,
+	.buttons button {
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		padding: 0.45rem 0.95rem;
+		border: none;
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--ink-soft);
+		cursor: pointer;
+	}
+	.buttons .copy {
+		background: var(--ink);
+		color: var(--bg);
+	}
+	.buttons a:hover,
+	.buttons button:hover {
+		background: var(--accent);
+		color: white;
+	}
+</style>
