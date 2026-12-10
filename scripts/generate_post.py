@@ -549,6 +549,13 @@ def main():
     # GitHub Actions 러너는 UTC로 돌기 때문에 날짜는 항상 KST 기준으로 계산한다.
     today = datetime.datetime.now(KST).date()
 
+    # 오늘 글이 이미 있으면 다시 쓰지 않는다 (cron이 늦게 돌거나 수동 실행이 겹쳐도 덮어쓰지 않게).
+    # 다시 만들고 싶으면 FORCE=1
+    existing = os.path.join(BLOG_DIR, f"{today.isoformat()}-ai-tools.md")
+    if os.path.exists(existing) and not os.environ.get("FORCE") and not os.environ.get("DRY_RUN"):
+        print(f"{existing} 이(가) 이미 있어서 오늘은 건너뜁니다. (다시 만들려면 FORCE=1)")
+        return
+
     candidates = collect_candidates()
     print(f"후보 {len(candidates)}개 수집")
     if os.environ.get("DRY_RUN"):
